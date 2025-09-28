@@ -1,0 +1,1 @@
+# sending qubits, bob measure, basis selection, shifting, error correction, privacy amplification
