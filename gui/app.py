@@ -30,7 +30,8 @@ with st.sidebar:
     seed = st.number_input("Seed (optional, blank = random)", value=seed_default, step=1, key="seed_input")
     pa_method = st.selectbox("Privacy amplification", ["truncate", "hash"], index=0)
     pa_target = st.number_input("PA target length (0 = auto)", value=0, min_value=0, step=1)
-
+    backend_name = st.selectbox("Backend", ["Local (fast, pure Python)", "Qiskit (Aer Simulator)"], index=0)
+    
     if st.button("Randomize seed"):
         import time
         st.session_state["seed_override"] = int(time.time()) & 0x7FFFFFFF
@@ -40,7 +41,8 @@ with st.sidebar:
 
 st.write("This uses a pure-Python local backend (no Qiskit).")
 
-def run_once(n: int, bases: int, with_eve: bool, seed: Optional[int], pa_method: str, pa_target: int):
+# def run_once(n: int, bases: int, with_eve: bool, seed: Optional[int], pa_method: str, pa_target: int):
+def run_once(n: int, bases: int, with_eve: bool, seed: Optional[int], backend_name: str):
     # seeding
     set_seed(seed)
     if seed is not None:
@@ -52,10 +54,22 @@ def run_once(n: int, bases: int, with_eve: bool, seed: Optional[int], pa_method:
     bob_bases   = generate_bases(n, k=bases)
 
     # backend + eve
-    backend = LocalBackend(noise_p=noise_p)
+    if backend_name.startswith("Local"):
+        from core.backends.local_backend import LocalBackend
+        backend = LocalBackend(noise_p=noise_p)
+    else:
+        try:
+            from core.backends.qiskit_backend import QiskitBackend
+            backend = QiskitBackend(noise_p=noise_p, allow_y_basis=(bases == 3))
+        except Exception as e:
+            import streamlit as st
+            st.error(f"Qiskit backend not available: {e}")
+            st.stop()
+
+    # Eve (unchanged)
     eve = RandomInterceptResend(k_bases=bases) if with_eve else None
 
-    # bb84
+    # run BB84 as before...
     res = encode_and_measure(
         bits=alice_bits,
         alice_bases=alice_bases,
@@ -91,7 +105,8 @@ def run_once(n: int, bases: int, with_eve: bool, seed: Optional[int], pa_method:
     }
 
 if run_btn:
-    out = run_once(n, k_bases, with_eve, seed, pa_method, pa_target)
+    # out = run_once(n, k_bases, with_eve, seed, pa_method, pa_target)
+    out = run_once(n, k_bases, with_eve, seed, backend_name)
 
     col1, col2, col3 = st.columns(3)
     col1.metric("Sifted length", out["sifted_len"])
