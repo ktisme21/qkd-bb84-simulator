@@ -15,18 +15,32 @@ from core.eavesdropper import RandomInterceptResend
 st.set_page_config(page_title="BB84 Simulator", layout="centered")
 st.title("BB84 Protocol – Quick Simulator")
 
+# If we randomized a seed earlier, use it as the default
+if "seed_override" in st.session_state:
+    seed_default = st.session_state["seed_override"]
+else:
+    seed_default = 42  # your normal default
+
 with st.sidebar:
     st.header("Parameters")
     n = st.select_slider("Total qubits (N)", options=[9, 12, 16, 32, 64, 96, 128], value=16)
     k_bases = st.radio("Bases (k)", options=[2, 3], index=0, help="2→ Z/X; 3→ Z/X/Y (simulated)")
     with_eve = st.checkbox("Enable Eve (intercept-resend)", value=False)
     noise_p = st.slider("Channel noise p (flip prob)", 0.0, 0.2, 0.00, 0.01)
-    seed: Optional[int] = st.number_input("Seed (optional, blank = random)", value=42, step=1)
+    seed = st.number_input("Seed (optional, blank = random)", value=seed_default, step=1, key="seed_input")
+    pa_method = st.selectbox("Privacy amplification", ["truncate", "hash"], index=0)
+    pa_target = st.number_input("PA target length (0 = auto)", value=0, min_value=0, step=1)
+
+    if st.button("Randomize seed"):
+        import time
+        st.session_state["seed_override"] = int(time.time()) & 0x7FFFFFFF
+        st.rerun()  # <-- updated API
+
     run_btn = st.button("Run BB84")
 
 st.write("This uses a pure-Python local backend (no Qiskit).")
 
-def run_once(n: int, bases: int, with_eve: bool, seed: Optional[int]):
+def run_once(n: int, bases: int, with_eve: bool, seed: Optional[int], pa_method: str, pa_target: int):
     # seeding
     set_seed(seed)
     if seed is not None:
@@ -58,7 +72,9 @@ def run_once(n: int, bases: int, with_eve: bool, seed: Optional[int]):
     # simple PA (optional)
     key_pa = []
     if len(a_s) > 0 and err < 0.11:
-        key_pa = privacy_amplify(a_s, method="truncate")  # keep half
+        target = None if pa_target == 0 else int(pa_target)
+        key_pa = privacy_amplify(a_s, target_len=target, method=pa_method)  # keep half
+
 
     return {
         "sifted_len": len(a_s),
@@ -75,7 +91,7 @@ def run_once(n: int, bases: int, with_eve: bool, seed: Optional[int]):
     }
 
 if run_btn:
-    out = run_once(n, k_bases, with_eve, seed)
+    out = run_once(n, k_bases, with_eve, seed, pa_method, pa_target)
 
     col1, col2, col3 = st.columns(3)
     col1.metric("Sifted length", out["sifted_len"])
@@ -83,6 +99,21 @@ if run_btn:
     col3.metric("Kept ratio", f"{out['kept_ratio']:.2f}")
 
     st.progress(min(1.0, out["kept_ratio"]))
+
+    # Kept vs dropped
+    kept = int(out["kept_ratio"] * n)
+    dropped = n - kept
+    df_keep = pd.DataFrame({"count": [kept, dropped]}, index=["kept", "dropped"])
+    st.subheader("Kept vs Dropped (basis match)")
+    st.bar_chart(df_keep)
+
+    # Sifted matches vs mismatches
+    if out["sifted_len"] > 0:
+        mismatches = int(out["qber"] * out["sifted_len"])
+        matches = out["sifted_len"] - mismatches
+        df_err = pd.DataFrame({"count": [matches, mismatches]}, index=["matches", "mismatches"])
+        st.subheader("Sifted matches vs mismatches")
+        st.bar_chart(df_err)
 
     st.subheader("Key (first 64 bits)")
     st.code(out["key_preview"] if out["key_preview"] else "(empty)", language="text")
@@ -96,6 +127,27 @@ if run_btn:
         st.code(out["pa_preview"], language="text")
     else:
         st.info("Skipped PA (empty sifted key or QBER too high).")
+
+    st.caption(f"PA method: {pa_method} | target: {'auto' if pa_target==0 else pa_target}")
+
+    summary = {
+        "N": n,
+        "bases": k_bases,
+        "eve": with_eve,
+        "noise_p": noise_p,
+        "sifted_len": out["sifted_len"],
+        "kept_ratio": out["kept_ratio"],
+        "qber": out["qber"],
+        "info_leak": out["leak"],
+        "pa_len": out["pa_len"],
+        "pa_method": pa_method,
+        "pa_target": None if pa_target == 0 else int(pa_target),
+    }
+    df = pd.DataFrame([summary])
+    st.subheader("Run summary")
+    st.dataframe(df, use_container_width=True)
+    csv = df.to_csv(index=False).encode()
+    st.download_button("Download run summary (.csv)", data=csv, file_name="bb84_run_summary.csv", mime="text/csv")
 
     # ---- Download buttons (NOW it's safe; we have `out`) ----
     if out["sifted_len"] > 0:
