@@ -218,3 +218,40 @@ def privacy_amplify(
     # pack bits into bytes
     by = _bits_to_bytes(bits)
     digest = hashlib.sha256(by).digest()  # 25
+
+    # Convert digest to bits
+    hash_bits = []
+    for byte in digest:
+        for i in range(7, -1, -1):
+            hash_bits.append((byte >> i) & 1)
+
+    # Expand if needed
+    if len(hash_bits) < target_len:
+        # Keep hashing until we have enough bits
+        temp = by
+        while len(hash_bits) < target_len:
+            temp = hashlib.sha256(temp).digest()
+            for byte in temp:
+                for i in range(7, -1, -1):
+                    hash_bits.append((byte >> i) & 1)
+                    if len(hash_bits) >= target_len:
+                        break
+                if len(hash_bits) >= target_len:
+                    break
+
+    return hash_bits[:target_len]
+
+
+def _bits_to_bytes(bits: List[int]) -> bytes:
+    """Helper: convert list of bits to bytes."""
+    # Pad to multiple of 8
+    padded = bits + [0] * ((-len(bits)) % 8)
+    
+    result = []
+    for i in range(0, len(padded), 8):
+        byte_val = 0
+        for j in range(8):
+            byte_val = (byte_val << 1) | padded[i + j]
+        result.append(byte_val)
+    
+    return bytes(result)

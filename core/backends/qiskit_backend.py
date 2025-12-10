@@ -53,6 +53,13 @@ class QiskitBackend:
         - Z basis: |0> (no gate) or |1> (X)
         - X basis: prepare |0>/<1> then H
         - Y basis: prepare then S^±1 H (we'll use S then H for (0->|+i>,1->|-i>) style)
+
+        Prepare |0⟩ or |1⟩ in the given basis.
+        
+        Y-basis preparation:
+        - For Y-basis, we apply H then S
+        - This creates states |+i⟩ = H·S|0⟩ and |-i⟩ = H·S|1⟩
+        - These are eigenstates of the Pauli-Y operator
         """
         # prepare |bit> in Z
         if bit == 1:
@@ -82,7 +89,7 @@ class QiskitBackend:
             qc.sdg(0)
             qc.h(0)
         else:
-            raise ValueError("Unsupported basis index")
+            raise ValueError(f"Unsupported basis index: {basis}")
 
     def measure(self, state: Any, basis: int) -> int:
         a_bit, a_basis = state
