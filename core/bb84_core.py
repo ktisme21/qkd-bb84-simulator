@@ -1,7 +1,7 @@
 # core/bb84_core.py
 from __future__ import annotations
 from dataclasses import dataclass
-from typing import List, Optional, Protocol, Tuple, Any
+from typing import List, Optional, Protocol, Tuple, Any, Dict
 import os
 import hashlib
 import random
@@ -133,7 +133,31 @@ def encode_and_measure(
 
     return EncodeMeasureResult(alice_raw, bob_raw, kept_mask, eve_log)
 
-
+def apply_error_correction(
+    alice_bits: List[int],
+    bob_bits: List[int],
+    qber_value: float,
+    method: str = "cascade"
+) -> Tuple[List[int], List[int], int]:
+    """
+    Apply error correction to reconcile Alice and Bob's keys.
+    
+    Args:
+        alice_bits: Alice's sifted key
+        bob_bits: Bob's sifted key (may have errors)
+        qber_value: Measured QBER for parameter selection
+        method: Error correction method ("cascade" or "none")
+    
+    Returns:
+        Tuple of (alice_corrected, bob_corrected, leaked_bits)
+    """
+    try:
+        from core.error_correction import error_correction
+        return error_correction(alice_bits, bob_bits, qber_value, method)
+    except ImportError:
+        # Fallback if error_correction module not available
+        return alice_bits.copy(), bob_bits.copy(), 0
+    
 def sift_keys(
     alice_bases: List[int],
     bob_bases: List[int],
