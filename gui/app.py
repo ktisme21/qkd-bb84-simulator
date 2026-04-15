@@ -37,7 +37,7 @@ st.sidebar.markdown(
 )
 
 # Parameters that apply to both modes
-pa_method = st.sidebar.selectbox("Privacy amplification", ["truncate", "hash"], index=0)
+pa_method = st.sidebar.selectbox("Privacy amplification", ["hash", "truncate"], index=0)
 
 if page == "Single Run":
     st.title("🔐 BB84 Protocol – Single Run Simulator")
@@ -48,7 +48,6 @@ if page == "Single Run":
         n = st.select_slider("Total qubits (N)", options=[9, 12, 16, 32, 64, 96, 128], value=16)
         k_bases = st.radio("Bases (k)", options=[2, 3], index=0, help="2→ Z/X; 3→ Z/X/Y")
         with_eve = st.checkbox("Enable Eve (intercept-resend)", value=False)
-        use_error_correction = st.checkbox("Enable Error Correction (CASCADE)", value=True)
         noise_p = st.slider("Channel noise p (flip prob)", 0.0, 0.2, 0.00, 0.01)
         seed = st.number_input("Seed (optional)", value=seed_default, step=1, key="seed_input")
         
@@ -58,15 +57,14 @@ if page == "Single Run":
             st.rerun()
 
         pa_target = st.number_input("PA target length (0 = auto)", value=0, min_value=0, step=1)
-        backend_name = st.selectbox("Backend", ["Local (fast, pure Python)", "Qiskit (Aer Simulator)"], index=0)
+        backend_name = st.selectbox("Backend", ["Qiskit (Aer Simulator)", "Local (fast, pure Python)"], index=0)
         
         run_btn = st.button("▶️ Run BB84", type="primary", use_container_width=True)
     
     st.info("💡 Configure parameters in the sidebar and click **Run BB84**")
     
     def run_once(n: int, bases: int, with_eve: bool, seed: Optional[int], 
-             backend_name: str, noise_p: float, pa_method: str, pa_target: int,
-             use_error_correction: bool = True): 
+             backend_name: str, noise_p: float, pa_method: str, pa_target: int): 
         """Run single BB84 protocol execution."""
         # seeding
         set_seed(seed)
@@ -106,26 +104,17 @@ if page == "Single Run":
         err = qber(a_s, b_s)
         leak = info_leakage(res.kept_mask, res.eve_log)
 
-        # ERROR CORRECTION - NEW SECTION
+        # ERROR CORRECTION - always applied
         ec_leaked_bits = 0
-        if use_error_correction and len(a_s) > 0:
+        if len(a_s) > 0:
             from core.bb84_core import apply_error_correction
-            a_s_corrected, b_s_corrected, ec_leaked_bits = apply_error_correction(
+            a_s, b_s, ec_leaked_bits = apply_error_correction(
                 a_s, b_s, err, method="cascade"
             )
-            # Verify correction worked
-            corrected_qber = sum(1 for x, y in zip(a_s_corrected, b_s_corrected) if x != y) / len(a_s_corrected) if len(a_s_corrected) > 0 else 0
-            
-            # Use corrected key for privacy amplification
-            a_s = a_s_corrected
-            b_s = b_s_corrected
-            err_after_ec = corrected_qber
-        else:
-            err_after_ec = err
 
         # privacy amplification (use err_after_ec instead of err for PA decision)
         key_pa = []
-        if len(a_s) > 0 and err_after_ec < 0.11:  # Changed from 'err' to 'err_after_ec'
+        if len(a_s) > 0 and err < 0.11:  # Changed from 'err' to 'err_after_ec'
             target = None if pa_target == 0 else int(pa_target)
             key_pa = privacy_amplify(a_s, target_len=target, method=pa_method)
 
@@ -136,7 +125,6 @@ if page == "Single Run":
             "bob_raw": res.bob_raw,
             "sifted_len": len(a_s),
             "qber": err,
-            "qber_after_ec": err_after_ec,
             "ec_leaked_bits": ec_leaked_bits,
             "leak": leak,
             "key_preview": "".join(map(str, a_s[:64])),
@@ -151,27 +139,17 @@ if page == "Single Run":
     
     if run_btn:
         with st.spinner("🔄 Running BB84 protocol..."):
-            out = run_once(n, k_bases, with_eve, seed, backend_name, noise_p, pa_method, pa_target, use_error_correction)
+            out = run_once(n, k_bases, with_eve, seed, backend_name, noise_p, pa_method, pa_target)
         
         st.success("✅ Protocol execution completed!")
 
         # Main metrics
-        if use_error_correction:
-            col1, col2, col3, col4, col5 = st.columns(5)  # Changed from 4 to 5
-            col1.metric("📊 Sifted Length", out["sifted_len"])
-            col2.metric("⚠️ QBER (before EC)", f"{out['qber']:.3f}")
-            col3.metric("✅ QBER (after EC)", f"{out['qber_after_ec']:.3f}")  # NEW
-            col4.metric("📈 Kept Ratio", f"{out['kept_ratio']:.2%}")
-            col5.metric("🔓 Info Leakage", f"{out['leak']:.3f}")
-            
-            # Show EC leakage
-            st.info(f"🔐 Error Correction leaked {out['ec_leaked_bits']} bits of information")
-        else:
-            col1, col2, col3, col4 = st.columns(4)
-            col1.metric("📊 Sifted Length", out["sifted_len"])
-            col2.metric("⚠️ QBER", f"{out['qber']:.3f}")
-            col3.metric("📈 Kept Ratio", f"{out['kept_ratio']:.2%}")
-            col4.metric("🔓 Info Leakage", f"{out['leak']:.3f}")
+        col1, col2, col3, col4 = st.columns(4)
+        col1.metric("📊 Sifted Length", out["sifted_len"])
+        col2.metric("⚠️ QBER", f"{out['qber']:.3f}")
+        col3.metric("📈 Kept Ratio", f"{out['kept_ratio']:.2%}")
+        col4.metric("🔓 Info Leakage", f"{out['leak']:.3f}")
+        st.info(f"🔐 Error Correction leaked {out['ec_leaked_bits']} bits of information")
         
         # Progress bar
         st.progress(min(1.0, out["kept_ratio"]), text=f"Kept: {int(out['kept_ratio']*100)}%")
@@ -241,12 +219,10 @@ if page == "Single Run":
                 "Eve": with_eve,
                 "Noise_p": noise_p,
                 "Backend": backend_name,
-                "Error_Correction": use_error_correction,  # NEW
                 "Sifted_Length": out["sifted_len"],
                 "Kept_Ratio": f"{out['kept_ratio']:.3f}",
-                "QBER_Before_EC": f"{out['qber']:.3f}",  # NEW
-                "QBER_After_EC": f"{out['qber_after_ec']:.3f}",  # NEW
-                "EC_Leaked_Bits": out["ec_leaked_bits"],  # NEW
+                "QBER": f"{out['qber']:.3f}",
+                "EC_Leaked_Bits": out["ec_leaked_bits"],
                 "Info_Leakage": f"{out['leak']:.3f}",
                 "PA_Length": out["pa_len"],
                 "PA_Method": pa_method,
@@ -340,8 +316,14 @@ elif page == "Batch Experiments":
         
         # Add seed configuration
         st.subheader("Random Seed")
-        base_seed = st.number_input("Base seed", min_value=0, max_value=10000, value=42, 
-                                   help="Starting seed value. Each trial will use seed = base_seed + trial_number")
+        base_seed = st.number_input("Base seed", min_value=0, max_value=10000, value=42,
+                                   help="Starting seed value used for reproducibility")
+        seed_mode = st.radio(
+            "Seed mode",
+            options=["incremental", "fixed"],
+            index=0,
+            help="Incremental: each trial uses base_seed + trial_number (more variance). Fixed: all trials use the same seed (tests robustness of single configuration)."
+        )
         
         run_batch_btn = st.button("▶️ Run Batch Experiments", type="primary", use_container_width=True)
     
@@ -376,14 +358,18 @@ elif page == "Batch Experiments":
                 backend_factory=LocalBackend,
                 pa_method=pa_method,
                 base_seed = base_seed,
-                use_error_correction=True
+                use_error_correction=True,
+                seed_mode=seed_mode
             )
             
             progress_bar.progress(100)
             status_text.text("")
         
         st.success(f"✅ Completed {len(df)} experiment runs!")
-        st.info(f"🔢 Seeds used: {base_seed} to {base_seed + batch_trials - 1}")
+        if seed_mode == "fixed":
+            st.info(f"🔢 Fixed seed: {base_seed} used for all {batch_trials} trials")
+        else:
+            st.info(f"🔢 Seeds used: {base_seed} to {base_seed + batch_trials - 1}")
         
         # Statistics
         stats = analyze_batch_results(df)
@@ -424,7 +410,7 @@ elif page == "Batch Experiments":
             with col_a:
                 st.write("**Mean QBER by Qubit Count**")
                 st.bar_chart(grouped.set_index('n_qubits')['qber_after_ec'])
-                
+
             with col_b:
                 st.write("**Mean PA Key Length by Qubit Count**")
                 st.bar_chart(grouped.set_index('n_qubits')['pa_len'])

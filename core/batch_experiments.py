@@ -16,25 +16,13 @@ def run_batch_experiment(
     backend_factory: Callable = None,
     pa_method: str = "truncate",
     base_seed: int = 42,
-    use_error_correction: bool = True  # NEW PARAMETER
+    use_error_correction: bool = True,
+    seed_mode: str = "incremental",
 ) -> pd.DataFrame:
-    """
-    Run batch experiments across parameter combinations.
-    
-    Args:
-        n_qubits: List of qubit counts to test
-        k_bases: List of basis counts (2 or 3)
-        noise_levels: List of noise probabilities
-        with_eve: List of eve enabled/disabled scenarios
-        n_trials: Number of trials per configuration
-        backend_factory: Function that returns a backend instance
-        pa_method: Privacy amplification method
-        base_seed: Starting seed for reproducibility
-        use_error_correction: Enable CASCADE error correction
-    
-    Returns:
-        DataFrame with all results
-    """
+
+    if seed_mode not in ("incremental", "fixed"):
+        raise ValueError("seed_mode must be 'incremental' or 'fixed'")
+
     results = []
     
     total_configs = len(n_qubits) * len(k_bases) * len(noise_levels) * len(with_eve) * n_trials
@@ -45,7 +33,7 @@ def run_batch_experiment(
             for noise in noise_levels:
                 for eve_enabled in with_eve:
                     for trial in range(n_trials):
-                        seed = base_seed + trial
+                        seed = base_seed if seed_mode == "fixed" else base_seed + trial
                         set_seed(seed)
                         
                         # Generate protocol data
