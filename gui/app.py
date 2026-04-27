@@ -200,17 +200,66 @@ if page == "Single Run":
                 st.error(f"Visualization error: {e}")
         
         with tab2:
-            st.subheader("🔐 Sifted Key (first 64 bits)")
-            st.code(out["key_preview"] if out["key_preview"] else "(empty)", language="text")
-            
-            st.subheader("🔒 Post-Privacy Amplification Key")
-            if out["pa_len"] > 0:
-                st.write(f"**Length:** {out['pa_len']} bits")
-                st.code(out["pa_preview"], language="text")
-                st.caption(f"Method: {pa_method} | Target: {'auto' if pa_target==0 else pa_target}")
+            qber_col = 'qber' if 'qber' in df.columns else 'qber_before_ec'
+
+            # ── Baseline Table (no Eve, no noise) — FYP Table 6.1 ────────
+            st.subheader("📋 Baseline Performance (no Eve, no noise)")
+            st.caption("Averaged across all trials")
+
+            baseline_df = summarize_baseline(df)
+            if not baseline_df.empty:
+                st.dataframe(baseline_df, use_container_width=True)
+                baseline_csv = baseline_df.to_csv(index=False).encode()
+                st.download_button(
+                    "📄 Download Baseline Table (.csv)",
+                    data=baseline_csv,
+                    file_name="bb84_baseline_table.csv",
+                    mime="text/csv"
+                )
             else:
-                st.info("⚠️ PA skipped (empty sifted key or QBER too high)")
-        
+                st.warning("⚠️ No baseline data — run with noise=0.0 and Eve disabled to generate this table.")
+
+            st.divider()
+
+            # ── Full averaged results across all configurations ───────────
+            st.subheader("📋 All Configurations — Averaged Results")
+            st.caption("All parameter combinations averaged across trials")
+
+            report_table = df.groupby(['n_qubits', 'k_bases', 'noise_p', 'eve']).agg(
+                QBER         = (qber_col,     'mean'),
+                Info_Leakage = ('info_leak',  'mean'),
+                Sifted_Key   = ('sifted_len', 'mean'),
+                PA_Key       = ('pa_len',     'mean'),
+                Kept_Ratio   = ('kept_ratio', 'mean'),
+                Pass_Rate    = ('security_passed', 'mean'),
+                Trials       = ('trial',      'count')
+            ).round(3).reset_index()
+
+            report_table.columns = [
+                'n', 'k', 'Noise', 'Eve',
+                'QBER', 'Info Leakage', 'Avg Sifted Key',
+                'Avg PA Key', 'Kept Ratio', 'Pass Rate', 'Trials'
+            ]
+            report_table['Eve'] = report_table['Eve'].map({True: 'Yes', False: 'No'})
+            report_table['Pass Rate'] = (report_table['Pass Rate'] * 100).round(1).astype(str) + '%'
+            st.dataframe(report_table, use_container_width=True)
+
+            report_csv = report_table.to_csv(index=False).encode()
+            st.download_button(
+                "📄 Download Full Results Table (.csv)",
+                data=report_csv,
+                file_name="bb84_all_results.csv",
+                mime="text/csv"
+            )
+
+            st.divider()
+
+            # ── Raw data — always visible, no dropdown ────────────────────
+            st.subheader("📋 Raw Trial Data")
+            st.dataframe(df, use_container_width=True, height=400)
+            st.subheader("📊 Summary Statistics")
+            st.dataframe(df.describe(), use_container_width=True)
+            
         with tab3:
             st.subheader("📊 Run Summary")
             summary = {
@@ -312,7 +361,7 @@ elif page == "Batch Experiments":
         batch_bases = st.multiselect("Bases", [2, 3], default=[2, 3])
         batch_noise = st.multiselect("Noise levels", [0.0, 0.02, 0.05, 0.10], default=[0.0, 0.05])
         batch_eve = st.multiselect("Eve scenarios", ["No Eve", "With Eve"], default=["No Eve", "With Eve"])
-        batch_trials = st.number_input("Trials per config", 1, 100, 5)
+        batch_trials = st.number_input("Trials per config", 1, 500, 5)
         
         # Add seed configuration
         st.subheader("Random Seed")
@@ -331,13 +380,13 @@ elif page == "Batch Experiments":
         if not batch_n or not batch_bases or not batch_noise or not batch_eve:
             st.error("⚠️ Please select at least one option for each parameter")
             st.stop()
-        
+
         try:
-            from core.batch_experiments import run_batch_experiment, analyze_batch_results
-        except ImportError:
-            st.error("❌ batch_experiments module not found. Please create core/batch_experiments.py")
+            from core.batch_experiments import run_batch_experiment, analyze_batch_results, summarize_baseline
+        except ImportError as e:
+            st.error(f"❌ Import error: {e}")
             st.stop()
-        
+
         # Convert eve scenarios to boolean
         eve_list = [scenario == "With Eve" for scenario in batch_eve]
         
@@ -401,7 +450,7 @@ elif page == "Batch Experiments":
             
             # Group by qubit count
             grouped = df.groupby('n_qubits').agg({
-                'qber_after_ec': 'mean',
+                'qber': 'mean',
                 'kept_ratio': 'mean',
                 'pa_len': 'mean'
             }).reset_index()
@@ -409,19 +458,64 @@ elif page == "Batch Experiments":
             col_a, col_b = st.columns(2)
             with col_a:
                 st.write("**Mean QBER by Qubit Count**")
-                st.bar_chart(grouped.set_index('n_qubits')['qber_after_ec'])
+                st.bar_chart(grouped.set_index('n_qubits')['qber'])
 
             with col_b:
                 st.write("**Mean PA Key Length by Qubit Count**")
                 st.bar_chart(grouped.set_index('n_qubits')['pa_len'])
         
         with tab2:
-            st.subheader("📋 Detailed Results")
-            st.dataframe(df, use_container_width=True, height=400)
-            
-            # Summary statistics
-            st.subheader("📊 Summary Statistics")
-            st.dataframe(df.describe(), use_container_width=True)
+            # ── FYP Report Table ─────────────────────────────────────────
+            st.subheader("📋 Averaged Results by Configuration")
+            st.caption("Averaged across all trials — use these values in your FYP report")
+
+            qber_col = 'qber' if 'qber' in df.columns else 'qber_before_ec'
+
+            report_table = df.groupby(['n_qubits', 'k_bases', 'noise_p', 'eve']).agg(
+                QBER         = (qber_col,          'mean'),
+                Info_Leakage = ('info_leak',        'mean'),
+                Sifted_Key   = ('sifted_len',       'mean'),
+                PA_Key       = ('pa_len',           'mean'),
+                Kept_Ratio   = ('kept_ratio',       'mean'),
+                Pass_Rate    = ('security_passed',  lambda x: round(x.mean() * 100, 1)),
+                Trials       = ('trial',            'count')
+            ).round(3).reset_index()
+
+            report_table.columns = [
+                'n', 'k', 'Noise', 'Eve',
+                'QBER', 'Info Leakage', 'Avg Sifted Key',
+                'Avg PA Key', 'Kept Ratio', 'Pass Rate (%)', 'Trials'
+            ]
+            report_table['Eve'] = report_table['Eve'].map({True: 'Yes', False: 'No'})
+            st.dataframe(report_table, use_container_width=True)
+
+            report_csv = report_table.to_csv(index=False).encode()
+            st.download_button(
+                "📄 Download FYP Report Table (.csv)",
+                data=report_csv,
+                file_name="bb84_fyp_report_table.csv",
+                mime="text/csv"
+            )
+
+            # ── Baseline only (no Eve, no noise) ─────────────────────────
+            baseline_df = summarize_baseline(df)
+            if not baseline_df.empty:
+                st.subheader("📋 Baseline Table (no Eve, no noise)")
+                st.caption("Table 6.1 for your FYP report")
+                st.dataframe(baseline_df, use_container_width=True)
+
+                baseline_csv = baseline_df.to_csv(index=False).encode()
+                st.download_button(
+                    "📄 Download Baseline Table (.csv)",
+                    data=baseline_csv,
+                    file_name="bb84_baseline_table.csv",
+                    mime="text/csv"
+                )
+
+            # ── Full raw data ─────────────────────────────────────────────
+            with st.expander("🔍 View full raw data"):
+                st.dataframe(df, use_container_width=True, height=400)
+                st.dataframe(df.describe(), use_container_width=True)
         
         with tab3:
             st.subheader("💾 Download Results")

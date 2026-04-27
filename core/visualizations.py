@@ -76,7 +76,7 @@ def plot_qber_vs_params(results: List[dict]):
     
     # Extract data
     noise_levels = [r['noise_p'] for r in results]
-    qbers = [r['qber_after_ec'] for r in results]
+    qbers = [r['qber'] for r in results]
     eve_present = [r['eve'] for r in results]
     
     # Plot 1: QBER vs Noise
