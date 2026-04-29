@@ -14,17 +14,17 @@
 
 ---
 
-## 🎯 Project Description
+## Project Description
 
 This project implements and evaluates the **BB84 Quantum Key Distribution (QKD) protocol** to assess its security performance under realistic operational conditions. The simulator models the complete QKD pipeline from quantum state preparation to final secure key generation, incorporating controlled disturbances (channel noise and eavesdropping attacks) to evaluate protocol resilience.
 
 ### Key Features
 
-✅ **Dual-Backend Architecture**
+**Dual-Backend Architecture**
 - Classical probability-based backend for rapid statistical experiments
 - IBM Qiskit Aer simulator for quantum circuit-level validation
 
-✅ **Comprehensive Protocol Implementation**
+**Comprehensive Protocol Implementation**
 - Random bit and basis generation (2-basis Z/X and 3-basis Z/X/Y)
 - Quantum state encoding and measurement
 - Basis reconciliation (key sifting)
@@ -32,14 +32,14 @@ This project implements and evaluates the **BB84 Quantum Key Distribution (QKD) 
 - CASCADE-inspired error correction
 - SHA-256 hash-based privacy amplification
 
-✅ **Security Analysis Tools**
+**Security Analysis Tools**
 - Intercept-resend eavesdropping simulation
 - Configurable channel noise (0-20% bit-flip probability)
 - QBER tracking for security evaluation
 - Information leakage rate calculation
 - Security threshold detection (11% QBER limit)
 
-✅ **Interactive GUI & Batch Experiments**
+**Interactive GUI & Batch Experiments**
 - Streamlit-based web interface
 - Single-run mode for educational demonstrations
 - Batch experiment mode for systematic parameter sweeps
@@ -47,7 +47,7 @@ This project implements and evaluates the **BB84 Quantum Key Distribution (QKD) 
 
 ---
 
-## 🚀 Quick Start Guide
+## Quick Start Guide
 
 ### Prerequisites
 
@@ -97,7 +97,7 @@ python -m streamlit run gui/app.py
 
 ---
 
-## 📂 Project Structure
+## Project Structure
 
 ```
 BB84-QKD-Simulator/
@@ -117,14 +117,14 @@ BB84-QKD-Simulator/
 │
 ├── tests/
 │   └── test_y_basis.py           # Unit tests for Y-basis validation
-│
+│..
 ├── requirements.txt              # Python dependencies
 └── README.md                     # This file
 ```
 
 ---
 
-## 🎮 How to Use
+## How to Use
 
 ### Mode 1: Single Run (Interactive Demonstration)
 
@@ -192,7 +192,7 @@ Base Seed: 42
 
 ---
 
-## 📊 Key Metrics Explained
+## Key Metrics Explained
 
 | Metric | Description | Interpretation |
 |--------|-------------|----------------|
@@ -205,7 +205,7 @@ Base Seed: 42
 
 ---
 
-## 🧪 Validation & Testing
+## Validation & Testing
 
 ### Unit Tests
 
@@ -233,7 +233,7 @@ python tests/test_y_basis.py
 
 ---
 
-## 📈 Reproducing Paper Results
+## Reproducing Paper Results
 
 ### Experiment 1: Baseline Protocol Validation
 **Configuration:**
@@ -277,7 +277,7 @@ python tests/test_y_basis.py
 
 ---
 
-## 🔬 Technical Implementation Details
+## Technical Implementation Details
 
 ### Backend Comparison
 
@@ -311,7 +311,7 @@ python tests/test_y_basis.py
 
 ---
 
-## 📁 Data Export & Analysis
+## Data Export & Analysis
 
 ### Exported Files
 
@@ -335,7 +335,7 @@ n_qubits,k_bases,noise_p,eve,trial,seed,kept_ratio,sifted_len,qber,info_leak,fin
 
 ---
 
-## 🏆 Key Achievements & Contributions
+## Key Achievements & Contributions
 
 ### Novel Contributions
 
@@ -358,7 +358,7 @@ n_qubits,k_bases,noise_p,eve,trial,seed,kept_ratio,sifted_len,qber,info_leak,fin
 
 ---
 
-## 🐛 Troubleshooting
+## Troubleshooting
 
 ### Common Issues
 
@@ -397,7 +397,7 @@ streamlit run gui/app.py --server.port 8502
 
 ---
 
-## 📚 References & Further Reading
+## References & Further Reading
 
 ### Core QKD Literature
 1. Bennett & Brassard (1984) - Original BB84 paper
@@ -412,7 +412,7 @@ streamlit run gui/app.py --server.port 8502
 
 ---
 
-## 🎓 Academic Context
+## Academic Context
 
 This simulator was developed as a **Final Year Project (FYP)** to:
 - Evaluate BB84's practical security under realistic conditions
@@ -428,78 +428,7 @@ This simulator was developed as a **Final Year Project (FYP)** to:
 
 ---
 
-## 📝 License & Usage
+## License & Usage
 
 **Academic Use:** Free for educational and research purposes  
-**Attribution:** Please cite this work if used in academic publications  
-**Contact:** For questions or collaboration: [Your Email]
 
----
-
-## ✅ Pre-Submission Checklist
-
-- [ ] All files included in zip folder
-- [ ] `requirements.txt` present
-- [ ] README.md complete
-- [ ] Code runs without errors (`streamlit run gui/app.py`)
-- [ ] Batch experiments complete in <10 minutes
-- [ ] Results match theoretical predictions (±5%)
-- [ ] All visualizations display correctly
-- [ ] CSV exports work properly
-- [ ] Unit tests pass
-
----
-
-## 🎯 Quick Demonstration (5 minutes)
-
-**For evaluators/markers:**
-
-1. **Install & Run** (1 min):
-   ```bash
-   pip install -r requirements.txt
-   streamlit run gui/app.py
-   ```
-
-2. **Demo 1 - Ideal Protocol** (1 min):
-   - Single Run mode
-   - 32 qubits, 2 bases
-   - No Eve, No noise
-   - Result: QBER ≈ 0%, Secure ✅
-
-3. **Demo 2 - Eavesdropping Detection** (1 min):
-   - Enable Eve checkbox
-   - Result: QBER ≈ 25%, Abort ⛔
-
-4. **Demo 3 - Error Correction** (1 min):
-    - Disable Eve
-    - Set noise to 5%
-    - Result: the simulator applies CASCADE-inspired error correction before generating the final secure key ✅
-
-5. **Demo 4 - Batch Analysis** (1 min):
-   - Switch to Batch mode
-   - Run small config (16, 32 qubits × 2 bases × 2 scenarios × 5 trials = 40 experiments)
-   - Download CSV
-
-**Total Time:** ~5 minutes to demonstrate all key features
-
----
-
-**End of README**
-
----
-
-## 💡 Tips for Distinction-Level Submission
-
-**What makes this README strong:**
-1. ✅ **Professional structure** - Clear sections, proper formatting
-2. ✅ **Comprehensive documentation** - Installation, usage, troubleshooting
-3. ✅ **Reproducibility** - Exact commands, expected results, validation
-4. ✅ **Technical depth** - Algorithm explanations, metrics interpretation
-5. ✅ **Academic rigor** - References, theoretical validation, contributions
-6. ✅ **Evaluator-friendly** - 5-minute quick demo, pre-submission checklist
-
-**This README demonstrates:**
-- Strong software engineering practices
-- Clear communication of complex technical concepts
-- Attention to detail and user experience
-- Research-quality documentation standards
