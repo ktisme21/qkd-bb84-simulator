@@ -2,7 +2,7 @@
 
 ---
 
-## 📋 Project Overview
+## Project Overview
 
 **Project Title:** Effectiveness of Quantum Key Distribution with BB84 Protocol in Cybersecurity
 
