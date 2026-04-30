@@ -324,6 +324,12 @@ elif page == "Batch Experiments":
             index=0,
             help="Incremental: each trial uses base_seed + trial_number (more variance). Fixed: all trials use the same seed (tests robustness of single configuration)."
         )
+
+        batch_backend = st.radio(
+            "Backend",
+            options=["Qiskit (slower, quantum circuit)", "Local (fast)"],
+            index=0,
+        )
         
         run_batch_btn = st.button("▶️ Run Batch Experiments", type="primary", use_container_width=True)
     
@@ -349,15 +355,26 @@ elif page == "Batch Experiments":
             total_experiments = len(batch_n) * len(batch_bases) * len(batch_noise) * len(eve_list) * batch_trials
             status_text.text(f"Running {total_experiments} experiments...")
             
+            if batch_backend.startswith("Qiskit"):
+                try:
+                    from core.backends.qiskit_backend import QiskitBackend
+                    selected_backend = lambda noise_p: QiskitBackend(noise_p=noise_p)
+                    st.warning("⚠️ Qiskit backend selected — batch experiments will be significantly slower.")
+                except Exception as e:
+                    st.error(f"Qiskit backend not available: {e}")
+                    st.stop()
+            else:
+                selected_backend = LocalBackend
+
             df = run_batch_experiment(
                 n_qubits=batch_n,
                 k_bases=batch_bases,
                 noise_levels=batch_noise,
                 with_eve=eve_list,
                 n_trials=batch_trials,
-                backend_factory=LocalBackend,
+                backend_factory=selected_backend,
                 pa_method=pa_method,
-                base_seed = base_seed,
+                base_seed=base_seed,
                 use_error_correction=True,
                 seed_mode=seed_mode
             )
@@ -470,7 +487,7 @@ elif page == "Batch Experiments":
             with st.expander("🔍 View full raw data"):
                 st.dataframe(df, use_container_width=True, height=400)
                 st.dataframe(df.describe(), use_container_width=True)
-                
+
         with tab3:
             st.subheader("💾 Download Results")
             
